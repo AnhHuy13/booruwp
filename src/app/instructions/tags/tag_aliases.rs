@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
-use crate::types::App;
+use crate::app::types::types_main::App;
 use reqwest::Client;
 use reqwest::header::USER_AGENT;
 use serde::{Deserialize, Serialize};
@@ -14,18 +14,10 @@ struct Aliases {
 }
 
 fn _check_duplicate(data: &App) -> Option<HashSet<String>> {
-    let include_tag_list: HashSet<String> = data
-        .include_tag
-        .clone()
-        .into_iter()
-        .map(|a| a)
-        .collect();
-    let exclude_tag_list: HashSet<String> = data
-        .exclude_tag
-        .clone()
-        .into_iter()
-        .map(|a| a)
-        .collect();
+    let include_tag_list: HashSet<String> =
+        data.include_tag.clone().into_iter().map(|a| a).collect();
+    let exclude_tag_list: HashSet<String> =
+        data.exclude_tag.clone().into_iter().map(|a| a).collect();
 
     if exclude_tag_list.is_empty() {
         return None;
@@ -45,7 +37,10 @@ fn _check_duplicate(data: &App) -> Option<HashSet<String>> {
     Some(acc)
 }
 
-pub async fn tag_aliases(data: &mut App, client: &Client) -> Result<App, Box<dyn std::error::Error>> {
+pub async fn tag_aliases(
+    data: &mut App,
+    client: &Client,
+) -> Result<App, Box<dyn std::error::Error>> {
     let mut temp = String::default();
     if !data.exclude_tag.is_empty() {
         temp = format!(",{}", data.exclude_tag.join(","))
@@ -84,9 +79,7 @@ pub async fn tag_aliases(data: &mut App, client: &Client) -> Result<App, Box<dyn
     if let Some(a) = _check_duplicate(data) {
         let error_msg = format!(
             "{} is found in both Include and Exclude!",
-            a.into_iter()
-                .collect::<Vec<String>>()
-                .join(",")
+            a.into_iter().collect::<Vec<String>>().join(",")
         );
 
         error!("{}", error_msg);

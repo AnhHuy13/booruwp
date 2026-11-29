@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
-use crate::types::App;
+use crate::app::types::types_main::App;
 use reqwest::Client;
 use reqwest::header::USER_AGENT;
-use serde::{Deserialize, Serialize, de::Unexpected};
+use serde::{Deserialize, Serialize};
 use tracing::info;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
@@ -12,19 +12,9 @@ struct Response {
 }
 
 fn _remove_item_in_consequent(data: &App, consequent_list: HashSet<String>) -> (App, i32) {
-    let include_tag_list: HashSet<String> = data
-        .include_tag
-        .iter()
-        .cloned()
-        .collect();
-    let exclude_tag_list: HashSet<String> = data
-        .exclude_tag
-        .iter()
-        .cloned()
-        .collect();
+    let include_tag_list: HashSet<String> = data.include_tag.iter().cloned().collect();
 
     //count how much item removed
-    let mut count: i32 = 0;
     let mut unnecessary_list: Vec<String> = vec![];
 
     let mut result_include: HashSet<String> = HashSet::default();
@@ -36,7 +26,7 @@ fn _remove_item_in_consequent(data: &App, consequent_list: HashSet<String>) -> (
         }
     }
 
-    count = unnecessary_list.len() as i32;
+    let count = unnecessary_list.len() as i32;
 
     info!(
         "Removed {} unnecessary item{} ({})",
@@ -51,17 +41,18 @@ fn _remove_item_in_consequent(data: &App, consequent_list: HashSet<String>) -> (
 
     (
         App {
-            include_tag: result_include
-                .into_iter()
-                .collect(),
+            include_tag: result_include.into_iter().collect(),
             exclude_tag: data.exclude_tag.clone(),
-            rating: data.rating,
+            rating: data.rating.clone(),
         },
         count,
     )
 }
 
-pub async fn tags_implications(data: &App, client: &Client) -> Result<App, Box<dyn std::error::Error>> {
+pub async fn tags_implications(
+    data: &App,
+    client: &Client,
+) -> Result<App, Box<dyn std::error::Error>> {
     let mut temp = String::default();
     if !data.exclude_tag.is_empty() {
         temp = format!(",{}", data.exclude_tag.join(","))
@@ -81,9 +72,8 @@ pub async fn tags_implications(data: &App, client: &Client) -> Result<App, Box<d
         .json()
         .await?;
 
-    let consequent_list: HashSet<String> = response
-        .into_iter()
-        .fold(HashSet::default(), |mut acc, c| {
+    let consequent_list: HashSet<String> =
+        response.into_iter().fold(HashSet::default(), |mut acc, c| {
             acc.insert(c.consequent_name);
             acc
         });
