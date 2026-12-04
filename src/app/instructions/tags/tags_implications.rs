@@ -1,18 +1,20 @@
 use std::collections::HashSet;
 
-use crate::app::types::types_main::App;
 use reqwest::Client;
 use reqwest::header::USER_AGENT;
 use serde::{Deserialize, Serialize};
-use tracing::info;
+use tracing::debug;
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
 struct Response {
     consequent_name: String,
 }
 
-fn _remove_item_in_consequent(data: &App, consequent_list: HashSet<String>) -> (App, i32) {
-    let include_tag_list: HashSet<String> = data.include_tag.iter().cloned().collect();
+fn _remove_item_in_consequent(
+    include_tag: Vec<String>,
+    consequent_list: HashSet<String>,
+) -> (Vec<String>, i32) {
+    let include_tag_list: HashSet<String> = include_tag.iter().cloned().collect();
 
     //count how much item removed
     let mut unnecessary_list: Vec<String> = vec![];
@@ -28,10 +30,9 @@ fn _remove_item_in_consequent(data: &App, consequent_list: HashSet<String>) -> (
 
     let count = unnecessary_list.len() as i32;
 
-    info!(
-        "Removed {} unnecessary item{} ({})",
+    debug!(
+        "Removed {} unnecessary items ({})",
         count,
-        if count == 1 { "" } else { "s" },
         unnecessary_list
             .into_iter()
             .map(|a| format!("\"{}\"", a))
@@ -39,36 +40,27 @@ fn _remove_item_in_consequent(data: &App, consequent_list: HashSet<String>) -> (
             .join(", "),
     );
 
-    (
-        App {
-            include_tag: result_include.into_iter().collect(),
-            exclude_tag: data.exclude_tag.clone(),
-            rating: data.rating.clone(),
-        },
-        count,
-    )
+    (result_include.into_iter().collect(), count)
 }
 
+/// Return: List of tag will be included (excluded is not needed since it is local-filtering and
+///
+/// doesn't affect too much to the result)
 pub async fn tags_implications(
-    data: &App,
+    include_tag: Vec<String>,
     client: &Client,
-) -> Result<App, Box<dyn std::error::Error>> {
-    let mut temp = String::default();
-    if !data.exclude_tag.is_empty() {
-        temp = format!(",{}", data.exclude_tag.join(","))
-    }
-
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
     let request_url = format!(
-        "https://danbooru.donmai.us/tag_implications.json?search[antecedent_name_comma]={}{}&search[status]=active&only=antecedent_name,consequent_name",
-        data.include_tag.join(","),
-        temp
+        "https://danbooru.donmai.us/tag_implications.json?search[antecedent_name_comma]={}&search[status]=active&only=antecedent_name,consequent_name",
+        include_tag.join(","),
     );
 
     let response: Vec<Response> = client
         .get(request_url)
-        .header(USER_AGENT, "curl/7.81.0")
+        .header(USER_AGENT, "personal cli tool")
         .send()
         .await?
+        .error_for_status()?
         .json()
         .await?;
 
@@ -78,6 +70,6 @@ pub async fn tags_implications(
             acc
         });
 
-    let result = _remove_item_in_consequent(data, consequent_list);
+    let result = _remove_item_in_consequent(include_tag, consequent_list);
     Ok(result.0)
 }

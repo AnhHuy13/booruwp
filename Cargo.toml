@@ -3,6 +3,12 @@ name = "booruwp"
 version = "0.1.0"
 edition = "2024"
 
+[profile.release]
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+strip = true
+
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -13,3 +19,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 clap = { version = "4.6.9", features = ["derive"] }
 rand = "0.10.4"
 roaring = "0.12.0"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "webp", "avif"] }
+chrono = { version = "0.4", default-features = false, features = ["now", "std"] }
+wallpaper = "3.2.0"
+display-info = "0.5.10"

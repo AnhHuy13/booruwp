@@ -2,7 +2,6 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::iter::chain;
 
-use crate::app::types::types_main::App;
 use reqwest::Client;
 use reqwest::header::USER_AGENT;
 use serde::{Deserialize, Serialize};
@@ -15,12 +14,12 @@ struct Response {
 }
 
 fn _check_valid(
-    data: &App,
+    include_tag: &Vec<String>,
+    exclude_tag: &Vec<String>,
     tag_list: &HashMap<String, u32>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let mut invalid_tag_include: HashSet<String> = data.include_tag.iter().cloned().collect();
-
-    let mut invalid_tag_exclude: HashSet<String> = data.exclude_tag.iter().cloned().collect();
+    let mut invalid_tag_include: HashSet<String> = include_tag.iter().cloned().collect();
+    let mut invalid_tag_exclude: HashSet<String> = exclude_tag.iter().cloned().collect();
 
     for (key, value) in tag_list.iter() {
         if invalid_tag_include.contains(key) {
@@ -80,26 +79,31 @@ fn _check_valid(
     Ok(())
 }
 
+/// Return: HashMap of tags count, which will be used for simple_fetch.rs
+///
+/// Does not affect the Data, so it is a void function
 pub async fn tags_validations(
-    data: &App,
+    include_tag: &Vec<String>,
+    exclude_tag: &Vec<String>,
     client: &Client,
 ) -> Result<HashMap<String, u32>, Box<dyn std::error::Error>> {
     let mut temp = String::default();
-    if !data.exclude_tag.is_empty() {
-        temp = format!(",{}", data.exclude_tag.join(","))
+    if !exclude_tag.is_empty() {
+        temp = format!(",{}", exclude_tag.join(","))
     }
 
     let request_url = format!(
         "https://danbooru.donmai.us/tags.json?search[name_comma]={}{}&only=name,post_count&limit=1000",
-        data.include_tag.join(","),
+        include_tag.join(","),
         temp
     );
 
     let response: Vec<Response> = client
         .get(request_url)
-        .header(USER_AGENT, "curl/7.81.0")
+        .header(USER_AGENT, "personal cli tool")
         .send()
         .await?
+        .error_for_status()?
         .json()
         .await?;
 
@@ -109,9 +113,13 @@ pub async fn tags_validations(
             acc
         });
 
-    let _ = _check_valid(data, &tag_list)?;
+    let _ = _check_valid(&include_tag, &exclude_tag, &tag_list)?;
 
-    let tag_list: HashMap<String, u32> = tag_list.into_iter().filter(|a| a.1 > 0).collect();
+    let tag_list: HashMap<String, u32> = tag_list
+        .into_iter()
+        .filter(|a| a.1 > 0)
+        .filter(|(tag, _)| !exclude_tag.contains(tag))
+        .collect();
 
     info!("Validate tags successfully!");
 
